@@ -1,0 +1,139 @@
+// This is your Prisma schema file
+
+generator client {
+    provider = "prisma-client-js"
+    binaryTargets = ["native", "linux-musl-arm64-openssl-3.0.x"]
+    output = "/home/ubuntu/dfm_deportes/nextjs_space/node_modules/.prisma/client"
+}
+
+datasource db {
+    provider = "postgresql"
+    url      = env("DATABASE_URL")
+}
+
+// NextAuth Models
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  password      String?
+  image         String?
+  role          String    @default("admin")
+  accounts      Account[]
+  sessions      Session[]
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// DFM App Models
+model Deporte {
+  id              String    @id @default(cuid())
+  nombre          String    @unique
+  descripcion     String?
+  icono           String?   // Lucide icon name
+  equipos         Equipo[]
+  partidos        Partido[]
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+model Equipo {
+  id                String    @id @default(cuid())
+  nombre            String
+  logoUrl           String?
+  deporteId         String
+  deporte           Deporte   @relation(fields: [deporteId], references: [id], onDelete: Cascade)
+  partidosLocal     Partido[] @relation("EquipoLocal")
+  partidosVisitante Partido[] @relation("EquipoVisitante")
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([deporteId])
+}
+
+model Partido {
+  id                String                @id @default(cuid())
+  titulo            String
+  deporteId         String
+  deporte           Deporte               @relation(fields: [deporteId], references: [id], onDelete: Cascade)
+  equipoLocalId     String
+  equipoLocal       Equipo                @relation("EquipoLocal", fields: [equipoLocalId], references: [id], onDelete: Cascade)
+  equipoVisitanteId String
+  equipoVisitante   Equipo                @relation("EquipoVisitante", fields: [equipoVisitanteId], references: [id], onDelete: Cascade)
+  fecha             DateTime
+  videoUrl          String?               // S3 cloud storage path
+  videoPublic       Boolean               @default(true) // public vs signed URL
+  thumbnailUrl      String?
+  duracion          Int?                  // duration in seconds
+  vistas            Int                   @default(0)
+  activo            Boolean               @default(true)
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+  overlayConfig     ConfiguracionOverlay?
+
+  @@index([deporteId])
+  @@index([fecha])
+}
+
+model Publicidad {
+  id            String   @id @default(cuid())
+  nombreSponsor String
+  archivoUrl    String   // S3 cloud storage path
+  archivoPublic Boolean  @default(true) // public URL
+  tipo          String   // "imagen" o "video"
+  duracion      Int      @default(15) // seconds to display
+  activo        Boolean  @default(true)
+  orden         Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model ConfiguracionOverlay {
+  id                  String   @id @default(cuid())
+  partidoActivoId     String   @unique
+  partidoActivo       Partido  @relation(fields: [partidoActivoId], references: [id], onDelete: Cascade)
+  puntosLocal         Int      @default(0)
+  puntosVisitante     Int      @default(0)
+  tiempoMinutos       Int      @default(0)
+  tiempoSegundos      Int      @default(0)
+  cronometroCorriendo Boolean  @default(false)
+  cronometroInicio    DateTime?
+  mostrarPublicidad   Boolean  @default(true)
+  updatedAt           DateTime @updatedAt
+}
